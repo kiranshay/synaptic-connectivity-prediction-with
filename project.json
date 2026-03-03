@@ -1,0 +1,18 @@
+{
+  "name": "Synaptic Connectivity Prediction with GNNs",
+  "description": "Predict neural connections from 3D morphology using Graph Neural Networks.",
+  "problem_statement": "Mapping connectomes is expensive. Can we predict connectivity from morphology alone?",
+  "technical_approach": "Graph Attention Networks treating neurons as nodes. Binary classification for pairwise connectivity.",
+  "data_sources": [
+    "NeuroMorpho.org",
+    "Allen Cell Types Database"
+  ],
+  "tags": [
+    "Graph Neural Networks",
+    "Connectomics",
+    "PyTorch Geometric"
+  ],
+  "status": "planned",
+  "github_url": "https://github.com/kiranshay/synaptic-connectivity-prediction-with",
+  "demo_url": "https://synapticconnectivity.streamlit.app"
+}
