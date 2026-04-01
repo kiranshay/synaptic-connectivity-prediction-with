@@ -15,7 +15,7 @@ st.set_page_config(
     page_title="Synaptic Connectivity GNN",
     page_icon="🔗",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
 # Custom CSS
@@ -84,10 +84,60 @@ st.markdown("""<style>
     padding: 2rem;
     margin: 1rem 0;
 }
+.highlight-box {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-left: 4px solid #10b981;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    color: #e2e8f0;
+}
+.highlight-box p { margin: 0; }
+/* Sidebar expander text fix */
+[data-testid="stSidebar"] [data-testid="stExpander"] {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary,
+[data-testid="stSidebar"] [data-testid="stExpander"] summary span,
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p {
+    color: #94a3b8 !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] p,
+[data-testid="stSidebar"] [data-testid="stExpander"] span,
+[data-testid="stSidebar"] [data-testid="stExpander"] li,
+[data-testid="stSidebar"] [data-testid="stExpander"] div {
+    color: #e2e8f0 !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] strong {
+    color: #f8fafc !important;
+}
+@media (max-width: 768px) {
+    .main .block-container { padding: 1rem; }
+    .main-header { font-size: 1.5rem; }
+    .subtitle { font-size: 0.9rem; margin-bottom: 1rem; }
+    .section-header { font-size: 1.2rem; }
+    .metric-container { padding: 0.75rem; margin-bottom: 0.5rem; }
+    .metric-container h3 { font-size: 1.1rem; }
+    .param-grid { grid-template-columns: 1fr; }
+    .stTabs [data-baseweb="tab-list"] { padding: 4px; gap: 2px; }
+    .stTabs [data-baseweb="tab"] { height: 36px; padding: 0 8px; font-size: 0.7rem; }
+    .def-item { flex-direction: column; gap: 0.25rem; }
+    .def-term { min-width: auto; }
+    .subsection-header { font-size: 1.1rem; }
+}
 </style>""", unsafe_allow_html=True)
 
 st.markdown('<h1 class="main-header">🔗 Synaptic Connectivity Prediction</h1>', unsafe_allow_html=True)
 st.markdown('<p class="sub-header">Graph Attention Networks for Neural Connectome Mapping • NeuroMorpho.org • PyTorch Geometric</p>', unsafe_allow_html=True)
+
+st.markdown("""
+<div class="highlight-box">
+<p>👈 <strong>Getting started:</strong> Open the sidebar (arrow at top-left)
+to configure parameters. Changes update visualizations in real time.</p>
+</div>
+""", unsafe_allow_html=True)
 
 
 class ConnectivityPredictor:
@@ -208,10 +258,23 @@ brain_region = st.sidebar.selectbox(
 n_neurons = st.sidebar.slider("Number of Neurons", 5, 20, 10)
 connection_threshold = st.sidebar.slider("Connection Threshold", 0.3, 0.8, 0.5, 0.05)
 
+with st.sidebar.expander("ℹ️ What are these?"):
+    st.markdown("""
+- **Brain Region** -- selects which brain area to simulate. Different regions have different typical neuron densities and connectivity patterns.
+- **Number of Neurons** -- how many synthetic neurons to generate. More neurons produce a richer (but slower) visualization.
+- **Connection Threshold** -- the minimum predicted probability for two neurons to be considered "connected." Lower values yield more connections; higher values are more selective.
+""")
+
 st.sidebar.markdown("---")
 st.sidebar.markdown("### Model Settings")
 attention_heads = st.sidebar.selectbox("Attention Heads", [4, 8, 16], index=1)
 gnn_layers = st.sidebar.selectbox("GNN Layers", [2, 3, 4], index=1)
+
+with st.sidebar.expander("ℹ️ What are these?"):
+    st.markdown("""
+- **Attention Heads** -- in a Graph Attention Network, multiple attention heads let the model focus on different aspects of neuron relationships simultaneously. More heads capture more diverse patterns.
+- **GNN Layers** -- the depth of the network. Each layer lets information propagate one hop further through the graph. More layers capture longer-range dependencies but risk over-smoothing.
+""")
 
 # Generate data
 neurons = predictor.generate_neurons(n_neurons, brain_region)
@@ -225,8 +288,8 @@ n_connections = np.sum(connectivity > connection_threshold)
 tab1, tab2, tab3, tab4 = st.tabs(["🔗 Connectivity", "🧠 Neurons", "🏗️ Architecture", "📖 Background"])
 
 with tab1:
-    # Metrics
-    col1, col2, col3, col4 = st.columns(4)
+    # Metrics - row 1
+    col1, col2 = st.columns(2)
 
     with col1:
         st.markdown(f"""<div class="metric-card">
@@ -239,6 +302,9 @@ with tab1:
 <div class="metric-value" style="color: #3b82f6;">{int(n_connections)}</div>
 <div class="metric-label">Predicted Connections</div>
 </div>""", unsafe_allow_html=True)
+
+    # Metrics - row 2
+    col3, col4 = st.columns(2)
 
     with col3:
         density = n_connections / (n_neurons * (n_neurons - 1)) * 100
