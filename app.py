@@ -1,8 +1,8 @@
 """
-Synaptic Connectivity Prediction with GNNs - Interactive Demo
-==============================================================
+Synaptic Connectivity Prediction - Interactive Demo
+=====================================================
 Predicting neural connections from 3D morphology using
-Graph Attention Networks.
+pairwise feature classification (GradientBoosting).
 """
 
 import os
@@ -14,7 +14,7 @@ from mpl_toolkits.mplot3d import proj3d
 import joblib
 
 st.set_page_config(
-    page_title="Synaptic Connectivity GNN",
+    page_title="Synaptic Connectivity Prediction",
     page_icon="🔗",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -159,7 +159,7 @@ _model, _scaler = load_model()
 _eval = load_eval_metrics()
 
 st.markdown('<h1 class="main-header">🔗 Synaptic Connectivity Prediction</h1>', unsafe_allow_html=True)
-st.markdown('<p class="sub-header">Graph Attention Networks for Neural Connectome Mapping • NeuroMorpho.org • PyTorch Geometric</p>', unsafe_allow_html=True)
+st.markdown('<p class="sub-header">Predicting Neural Connections from Morphological Features • NeuroMorpho.org • Trained on Synthetic Connectome Data</p>', unsafe_allow_html=True)
 
 st.markdown("""
 <div class="highlight-box">
@@ -170,7 +170,7 @@ to configure parameters. Changes update visualizations in real time.</p>
 
 
 class ConnectivityPredictor:
-    """Simulates GNN-based connectivity prediction."""
+    """Pairwise feature-based connectivity prediction using trained GradientBoosting."""
 
     def __init__(self, n_neurons=10):
         self.n_neurons = n_neurons
@@ -334,14 +334,11 @@ with st.sidebar.expander("ℹ️ What are these?"):
 """)
 
 st.sidebar.markdown("---")
-st.sidebar.markdown("### Model Settings")
-attention_heads = st.sidebar.selectbox("Attention Heads", [4, 8, 16], index=1)
-gnn_layers = st.sidebar.selectbox("GNN Layers", [2, 3, 4], index=1)
-
-with st.sidebar.expander("ℹ️ What are these?"):
-    st.markdown("""
-- **Attention Heads** -- in a Graph Attention Network, multiple attention heads let the model focus on different aspects of neuron relationships simultaneously. More heads capture more diverse patterns.
-- **GNN Layers** -- the depth of the network. Each layer lets information propagate one hop further through the graph. More layers capture longer-range dependencies but risk over-smoothing.
+st.sidebar.markdown("### Model Info")
+st.sidebar.markdown("""
+**Model**: GradientBoosting Classifier
+**Features**: 8 pairwise features
+**Eval AUC**: ~82% (held-out)
 """)
 
 # Generate data
@@ -520,66 +517,68 @@ with tab2:
         """)
 
 with tab3:
-    st.markdown("### Graph Attention Network Architecture")
+    st.markdown("### Pairwise Feature Classification Pipeline")
 
     st.markdown("""<div class="arch-container">
 <div style="text-align: center; margin-bottom: 1rem;">
-<span style="color: #94a3b8;">GAT Architecture for Connectivity Prediction</span>
+<span style="color: #94a3b8;">GradientBoosting Binary Classifier for Connectivity Prediction</span>
 </div>
 <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap;">
 <div style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: white; padding: 1rem 1.5rem; border-radius: 12px; text-align: center; min-width: 100px;">
-<div style="font-weight: 700;">Morphology</div>
-<div style="font-size: 0.75rem; opacity: 0.8;">SWC Features</div>
+<div style="font-weight: 700;">Neuron Pair</div>
+<div style="font-size: 0.75rem; opacity: 0.8;">Pre &amp; Post</div>
 </div>
 <div style="color: #64748b; font-size: 1.5rem; padding: 0 0.5rem;">→</div>
 <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 1rem 1.5rem; border-radius: 12px; text-align: center; min-width: 100px;">
-<div style="font-weight: 700;">Node Embed</div>
-<div style="font-size: 0.75rem; opacity: 0.8;">64-dim</div>
+<div style="font-weight: 700;">Feature Extraction</div>
+<div style="font-size: 0.75rem; opacity: 0.8;">8 Pairwise Features</div>
 </div>
 <div style="color: #64748b; font-size: 1.5rem; padding: 0 0.5rem;">→</div>
 <div style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: white; padding: 1rem 1.5rem; border-radius: 12px; text-align: center; min-width: 100px;">
-<div style="font-weight: 700;">GAT Layers</div>
-<div style="font-size: 0.75rem; opacity: 0.8;">8-Head Attn</div>
+<div style="font-weight: 700;">GradientBoosting</div>
+<div style="font-size: 0.75rem; opacity: 0.8;">sklearn Classifier</div>
 </div>
 <div style="color: #64748b; font-size: 1.5rem; padding: 0 0.5rem;">→</div>
 <div style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color: white; padding: 1rem 1.5rem; border-radius: 12px; text-align: center; min-width: 100px;">
-<div style="font-weight: 700;">Edge Pred</div>
-<div style="font-size: 0.75rem; opacity: 0.8;">Sigmoid</div>
+<div style="font-weight: 700;">Connection Prob</div>
+<div style="font-size: 0.75rem; opacity: 0.8;">[0, 1]</div>
 </div>
 </div>
 </div>""", unsafe_allow_html=True)
 
     st.markdown("---")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("#### Input Features")
+        st.markdown("#### The 8 Pairwise Features")
         st.markdown("""
-        - Soma size & position
-        - Total dendritic length
-        - Axonal reach distance
-        - Branch point count
-        - 3D spatial coordinates
+        | # | Feature | Description |
+        |---|---------|-------------|
+        | 1 | **Euclidean Distance** | Normalized 3D distance between somata |
+        | 2 | **Dendritic Overlap** | Fraction of combined dendritic reach that overlaps |
+        | 3 | **Axonal Reach** | Whether the pre-synaptic axon can physically reach the target |
+        | 4-7 | **Cell Type (E/I one-hot)** | E→E, E→I, I→E, I→I pair encoding |
+        | 8 | **Cortical Depth Diff** | Relative laminar position difference |
         """)
 
     with col2:
-        st.markdown("#### GAT Parameters")
-        st.markdown(f"""
-        - **Hidden dim**: 128
-        - **Attention heads**: {attention_heads}
-        - **GNN layers**: {gnn_layers}
-        - **Dropout**: 0.2
-        - **Learning rate**: 0.001
-        """)
-
-    with col3:
-        st.markdown("#### Output")
+        st.markdown("#### Why These Features Work")
         st.markdown("""
-        - Edge probability [0, 1]
-        - Binary threshold: 0.5
-        - Attention weights
-        - Confidence scores
+        - **Distance is the strongest predictor** (~41% importance) -- synaptic
+          connections are overwhelmingly local, decaying exponentially with distance.
+        - **Cell type encoding** captures Dale's law: excitatory neurons form
+          glutamatergic synapses; inhibitory neurons form GABAergic synapses.
+          E→E vs I→E pairs have very different connection probabilities.
+        - **Dendritic overlap** and **axonal reach** reflect the physical constraint
+          that a synapse can only form where an axon terminal meets a dendrite.
+        - **Cortical depth** encodes laminar structure -- layer 4 receives thalamic
+          input, layers 2/3 project laterally, layer 5 projects subcortically.
+
+        > *With real connectome graph data, GNN/GAT architectures could additionally
+        model higher-order motifs (e.g., reciprocal connections, chain motifs) that
+        pairwise features cannot capture. But pairwise morphological features
+        account for the dominant biological signals.*
         """)
 
 with tab4:
@@ -600,14 +599,15 @@ with tab4:
 
         ---
 
-        ### Why Graph Neural Networks?
+        ### Why Pairwise Feature Classification?
 
-        Neural circuits are naturally **graph-structured**:
-        - **Nodes** = individual neurons
-        - **Edges** = synaptic connections
-        - **Features** = morphological properties
+        Synaptic connectivity is dominated by a few measurable biological factors:
+        - **Physical distance** -- connection probability drops exponentially with distance
+        - **Cell type** -- Dale's law constrains which connections are excitatory vs inhibitory
+        - **Morphological overlap** -- a synapse requires physical contact between axon and dendrite
 
-        Graph Attention Networks learn which neurons are likely connected by attending to relevant morphological features.
+        A GradientBoosting classifier on these pairwise features achieves ~82% AUC,
+        capturing the dominant signals identified in experimental connectomics literature.
         """)
 
     with col2:
@@ -663,7 +663,7 @@ with tab4:
 # Footer
 st.markdown("---")
 st.markdown("""<div style='text-align: center; color: #64748b; padding: 1rem;'>
-<p><strong>Synaptic Connectivity Prediction with GNNs</strong> | Built by Kiran Shay</p>
+<p><strong>Synaptic Connectivity Prediction</strong> | Built by Kiran Shay</p>
 <p>Johns Hopkins University | Neuroscience & Computer Science</p>
 <p><a href="https://github.com/kiranshay" style="color: #10b981;">GitHub</a> |
 <a href="https://kiranshay.github.io" style="color: #10b981;">Portfolio</a></p>
