@@ -5,11 +5,13 @@ Predicting neural connections from 3D morphology using
 Graph Attention Networks.
 """
 
+import os
 import streamlit as st
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch
 from mpl_toolkits.mplot3d import proj3d
+import joblib
 
 st.set_page_config(
     page_title="Synaptic Connectivity GNN",
@@ -135,6 +137,27 @@ st.markdown("""<style>
 }
 </style>""", unsafe_allow_html=True)
 
+
+# ---------------------------------------------------------------------------
+# Load trained model + eval metrics
+# ---------------------------------------------------------------------------
+_MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+
+
+@st.cache_resource
+def load_model():
+    bundle = joblib.load(os.path.join(_MODEL_DIR, "connectivity_model.pkl"))
+    return bundle["model"], bundle["scaler"]
+
+
+@st.cache_resource
+def load_eval_metrics():
+    return joblib.load(os.path.join(_MODEL_DIR, "eval_metrics.pkl"))
+
+
+_model, _scaler = load_model()
+_eval = load_eval_metrics()
+
 st.markdown('<h1 class="main-header">🔗 Synaptic Connectivity Prediction</h1>', unsafe_allow_html=True)
 st.markdown('<p class="sub-header">Graph Attention Networks for Neural Connectome Mapping • NeuroMorpho.org • PyTorch Geometric</p>', unsafe_allow_html=True)
 
@@ -193,59 +216,98 @@ class ConnectivityPredictor:
 
         return neurons
 
+    @staticmethod
+    def _cell_type_flag(neuron_type):
+        """Map app cell types to E/I for the trained model."""
+        if neuron_type in ("Pyramidal",):
+            return "E"
+        else:  # Interneuron, Basket, Chandelier
+            return "I"
+
     def predict_connectivity(self, neurons, threshold=0.5):
-        """Predict connectivity between neurons."""
+        """Predict connectivity using the trained GradientBoosting model."""
         n = len(neurons)
         connectivity = np.zeros((n, n))
         attention_weights = np.zeros((n, n))
 
+        # Pre-compute pairwise distances for normalization
+        positions = np.array([neu['position'] for neu in neurons])
+        max_dist = 1.0
+        if n > 1:
+            from scipy.spatial.distance import pdist
+            dists_all = pdist(positions)
+            max_dist = dists_all.max() if len(dists_all) > 0 else 1.0
+
+        # Cortical depth (normalize z to [0,1])
+        z_vals = positions[:, 2]
+        z_min, z_max = z_vals.min(), z_vals.max()
+        z_range = z_max - z_min if z_max > z_min else 1.0
+        cortical_depth = (z_vals - z_min) / z_range
+
+        # Build feature matrix for all off-diagonal pairs
+        pair_indices = []
+        feature_rows = []
         for i in range(n):
             for j in range(n):
                 if i == j:
                     continue
+                dist = np.linalg.norm(positions[i] - positions[j])
+                norm_dist = dist / max_dist
 
-                # Distance-based probability
-                dist = np.linalg.norm(
-                    np.array(neurons[i]['position']) -
-                    np.array(neurons[j]['position'])
-                )
-                dist_prob = np.exp(-dist / 150)
+                # Dendritic overlap
+                dr_i = neurons[i]['dendritic_reach']
+                dr_j = neurons[j]['dendritic_reach']
+                overlap = max(0.0, dr_i + dr_j - dist)
+                max_overlap = dr_i + dr_j
+                overlap_score = overlap / max_overlap if max_overlap > 0 else 0.0
 
-                # Morphological compatibility
-                reach_i = neurons[i]['axon_length']
-                reach_j = neurons[j]['dendritic_reach']
-                morph_prob = min(1.0, (reach_i + reach_j) / (dist + 50))
+                # Axonal reach factor
+                axon_i = neurons[i]['axon_length']
+                axon_reach_factor = 1.0 if axon_i >= dist else axon_i / (dist + 1e-6)
 
-                # Cell type rules
-                type_i = neurons[i]['type']
-                type_j = neurons[j]['type']
+                # Cell type one-hot
+                ct_pre = self._cell_type_flag(neurons[i]['type'])
+                ct_post = self._cell_type_flag(neurons[j]['type'])
+                ee = float(ct_pre == "E" and ct_post == "E")
+                ei = float(ct_pre == "E" and ct_post == "I")
+                ie = float(ct_pre == "I" and ct_post == "E")
+                ii = float(ct_pre == "I" and ct_post == "I")
 
-                if 'Pyramidal' in type_i and 'Interneuron' in type_j:
-                    type_factor = 0.8
-                elif 'Interneuron' in type_i and 'Pyramidal' in type_j:
-                    type_factor = 0.9
-                elif 'Pyramidal' in type_i and 'Pyramidal' in type_j:
-                    type_factor = 0.4
-                else:
-                    type_factor = 0.6
+                depth_diff = cortical_depth[i] - cortical_depth[j]
 
-                # Combined probability
-                prob = (0.4 * dist_prob + 0.35 * morph_prob + 0.25 * type_factor)
-                prob = np.clip(prob + np.random.randn() * 0.1, 0, 1)
+                feature_rows.append([
+                    norm_dist, overlap_score, axon_reach_factor,
+                    ee, ei, ie, ii,
+                    depth_diff,
+                ])
+                pair_indices.append((i, j))
 
-                connectivity[i, j] = prob
-                attention_weights[i, j] = dist_prob * 0.5 + np.random.rand() * 0.3
+        if feature_rows:
+            X = np.array(feature_rows)
+            X_scaled = _scaler.transform(X)
+            probas = _model.predict_proba(X_scaled)[:, 1]
+
+            for idx, (i, j) in enumerate(pair_indices):
+                connectivity[i, j] = probas[idx]
+                # Attention weight derived from model probability + distance
+                dist = np.linalg.norm(positions[i] - positions[j])
+                attention_weights[i, j] = probas[idx] * 0.7 + np.exp(-dist / 150) * 0.3
 
         return connectivity, attention_weights
 
     def compute_features(self, neurons):
-        """Extract feature importance."""
+        """Return real feature importances from the trained model."""
+        raw = _eval["feature_importances"]
+        # Group into human-readable categories for display
         return {
-            'Spatial Proximity': 0.41,
-            'Dendritic Overlap': 0.31,
-            'Axonal Reach': 0.15,
-            'Cell Type': 0.08,
-            'Branch Complexity': 0.05
+            'Spatial Proximity': raw.get("Euclidean Distance", 0),
+            'Dendritic Overlap': raw.get("Dendritic Overlap", 0),
+            'Axonal Reach': raw.get("Axonal Reach", 0),
+            'Cell Type': (
+                raw.get("Type: E→E", 0) + raw.get("Type: E→I", 0)
+                + raw.get("Type: I→E", 0) + raw.get("Type: I→I", 0)
+            ),
+            'Cortical Depth': raw.get("Cortical Depth Diff", 0),
         }
 
 
@@ -320,9 +382,10 @@ with tab1:
 </div>""", unsafe_allow_html=True)
 
     with col4:
+        real_auc = _eval["gb"]["auc"]
         st.markdown(f"""<div class="metric-card">
-<div class="metric-value" style="color: #f59e0b;">78.3%</div>
-<div class="metric-label">Model AUC</div>
+<div class="metric-value" style="color: #f59e0b;">{real_auc:.1%}</div>
+<div class="metric-label">Model AUC (held-out)</div>
 </div>""", unsafe_allow_html=True)
 
     st.markdown("---")
@@ -550,34 +613,51 @@ with tab4:
     with col2:
         st.markdown("### Model Performance")
 
-        # Performance comparison
+        # Performance comparison from real cross-validation
         fig, ax = plt.subplots(figsize=(8, 5))
 
-        models = ['Distance\nOnly', 'Random\nForest', 'Standard\nGCN', 'GAT\n(Ours)']
-        aucs = [0.712, 0.745, 0.761, 0.783]
-        colors = ['#64748b', '#64748b', '#64748b', '#10b981']
+        model_names = [
+            'Logistic\nRegression',
+            'Random\nForest',
+            'Gradient\nBoosting',
+        ]
+        cv_aucs = [
+            _eval["lr_cv_auc_mean"],
+            _eval["rf_cv_auc_mean"],
+            _eval["gb_cv_auc_mean"],
+        ]
+        cv_stds = [
+            _eval["lr_cv_auc_std"],
+            _eval["rf_cv_auc_std"],
+            _eval["gb_cv_auc_std"],
+        ]
+        bar_colors = ['#64748b', '#64748b', '#10b981']
 
-        bars = ax.bar(models, aucs, color=colors, alpha=0.85)
-        ax.set_ylim(0.65, 0.85)
-        ax.set_ylabel('AUC Score', fontsize=11)
-        ax.axhline(y=0.783, color='#10b981', linestyle='--', alpha=0.5)
+        bars = ax.bar(model_names, cv_aucs, color=bar_colors, alpha=0.85,
+                      yerr=cv_stds, capsize=5, error_kw={'color': '#94a3b8'})
+        y_lo = max(0, min(cv_aucs) - 0.08)
+        y_hi = max(cv_aucs) + 0.06
+        ax.set_ylim(y_lo, y_hi)
+        ax.set_ylabel('5-Fold CV AUC', fontsize=11)
+        ax.axhline(y=cv_aucs[-1], color='#10b981', linestyle='--', alpha=0.5)
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
         ax.grid(True, axis='y', alpha=0.2)
 
-        for bar, auc in zip(bars, aucs):
-            ax.text(bar.get_x() + bar.get_width()/2, auc + 0.008,
+        for bar, auc in zip(bars, cv_aucs):
+            ax.text(bar.get_x() + bar.get_width()/2, auc + 0.012,
                    f'{auc:.1%}', ha='center', fontsize=10, fontweight='bold')
 
         plt.tight_layout()
         st.pyplot(fig)
         plt.close()
 
-        st.markdown("""
-        **Impact:**
+        gb_auc = _eval["gb"]["auc"]
+        st.markdown(f"""
+        **Evaluation (held-out networks):**
+        - **GradientBoosting AUC**: {gb_auc:.1%}
         - **1000x faster** than experimental mapping
         - **Scalable** to 10k+ neuron networks
-        - **Generalizes** across brain regions (71.2% AUC on hippocampus)
         """)
 
 # Footer
