@@ -20,98 +20,104 @@ st.set_page_config(
 
 # Custom CSS
 st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap');
+* { font-family: 'Atkinson Hyperlegible', sans-serif; }
 .main-header {
-    font-size: 2.5rem;
+    font-family: 'Syne', sans-serif;
     font-weight: 700;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    font-size: 2.5rem;
+    color: #F59E42;
     margin-bottom: 0;
 }
 .sub-header {
+    font-family: 'Atkinson Hyperlegible', sans-serif;
     font-size: 1.1rem;
-    color: #94a3b8;
+    color: #8A8698;
     margin-bottom: 2rem;
 }
 .metric-card {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    background: #141829;
     border-radius: 12px;
     padding: 1.5rem;
-    border: 1px solid #334155;
+    border: 1px solid rgba(245, 158, 66, 0.15);
     text-align: center;
+    box-shadow: 0 0 12px rgba(245, 158, 66, 0.05);
 }
 .metric-value {
     font-size: 2rem;
     font-weight: 700;
-    color: #10b981;
+    color: #F59E42;
 }
 .metric-label {
     font-size: 0.85rem;
-    color: #94a3b8;
+    color: #8A8698;
 }
 .neuron-card {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    background: #141829;
     border-radius: 12px;
     padding: 1rem;
     margin: 0.5rem 0;
-    border-left: 4px solid;
+    border-left: 4px solid #F59E42;
+    border: 1px solid rgba(245, 158, 66, 0.15);
+    border-left: 4px solid #F59E42;
+    box-shadow: 0 0 10px rgba(245, 158, 66, 0.05);
 }
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background-color: transparent;
 }
 .stTabs [data-baseweb="tab"] {
-    background-color: #1e293b;
+    background-color: #0C0E1A;
     border-radius: 8px;
     padding: 12px 24px;
-    color: #94a3b8 !important;
+    color: #8A8698 !important;
     font-weight: 500;
-    border: 1px solid #334155;
+    border: 1px solid rgba(245, 158, 66, 0.2);
 }
 .stTabs [data-baseweb="tab"]:hover {
-    background-color: #334155;
-    color: #e2e8f0 !important;
+    background-color: #141829;
+    color: #E8E4DF !important;
 }
 .stTabs [aria-selected="true"] {
-    background-color: #10b981 !important;
-    color: white !important;
-    border: 1px solid #10b981 !important;
+    background-color: #F59E42 !important;
+    color: #0C0E1A !important;
+    border: 1px solid #F59E42 !important;
 }
 .arch-container {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    background: #141829;
     border-radius: 16px;
     padding: 2rem;
     margin: 1rem 0;
+    border: 1px solid rgba(245, 158, 66, 0.1);
 }
 .highlight-box {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-    border-left: 4px solid #10b981;
+    background: rgba(245, 158, 66, 0.06);
+    border-left: 4px solid #F59E42;
     border-radius: 8px;
     padding: 1rem 1.25rem;
     margin-bottom: 1.5rem;
-    color: #e2e8f0;
+    color: #E8E4DF;
 }
 .highlight-box p { margin: 0; }
 /* Sidebar expander text fix */
 [data-testid="stSidebar"] [data-testid="stExpander"] {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(245, 158, 66, 0.04);
+    border: 1px solid rgba(245, 158, 66, 0.12);
     border-radius: 8px;
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] summary,
 [data-testid="stSidebar"] [data-testid="stExpander"] summary span,
 [data-testid="stSidebar"] [data-testid="stExpander"] summary p {
-    color: #94a3b8 !important;
+    color: #8A8698 !important;
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] p,
 [data-testid="stSidebar"] [data-testid="stExpander"] span,
 [data-testid="stSidebar"] [data-testid="stExpander"] li,
 [data-testid="stSidebar"] [data-testid="stExpander"] div {
-    color: #e2e8f0 !important;
+    color: #E8E4DF !important;
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] strong {
-    color: #f8fafc !important;
+    color: #F59E42 !important;
 }
 @media (max-width: 768px) {
     .main .block-container { padding: 1rem; }
